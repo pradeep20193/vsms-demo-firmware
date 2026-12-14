@@ -1,0 +1,27 @@
+{
+  "_note": "Demo components for the VSMS end-to-end intake test. Dummy firmware only. Ids match the C6 / Flying Flea dev data.",
+  "BMS01": {
+    "name": "BMS Application SW",
+    "ecu_model": "BMS01",
+    "payload": "bin",
+    "target": "github"
+  },
+  "BL02": {
+    "name": "BMS Bootloader",
+    "ecu_model": "BMS01",
+    "payload": "hex",
+    "target": "jfrog"
+  },
+  "BU": {
+    "name": "ABS Application SW",
+    "ecu_model": "ABS01",
+    "payload": "bin",
+    "target": "gar"
+  },
+  "BL05": {
+    "name": "VCU BCM bootloader",
+    "ecu_model": "VCU01",
+    "payload": "hex",
+    "target": "github"
+  }
+}
