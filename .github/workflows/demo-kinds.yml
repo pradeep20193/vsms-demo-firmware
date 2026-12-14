@@ -1,0 +1,47 @@
+# Other ways a build can live on GitHub, for the VSMS intake test (Actions > demo-kinds > Run workflow).
+#   kind=tag : the build files are committed under builds/<COMPONENT>/<VERSION>/ in a commit that only the tag points to
+#              (main is not changed), then the tag is pushed. VSMS "Tag" build object reads the files at that path.
+#   kind=ci  : the build files are uploaded as a CI job artifact named after the tag. VSMS "CI job artifacts" reads them.
+name: demo-kinds
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Build tag, e.g. BL05-1.1.0.0"
+        required: true
+      kind:
+        description: "tag or ci"
+        required: true
+        default: tag
+      branch:
+        description: "Branch the build comes from (main or hw2)"
+        required: true
+        default: main
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: "${{ inputs.branch }}" }
+      - name: Make the demo build
+        id: make
+        env: { TAG: "${{ inputs.tag }}" }
+        run: |
+          out=$(python3 tools/make_demo.py "$TAG"); echo "$out"
+          echo "dir=$(echo "$out" | python3 -c "import json,sys;print(json.load(sys.stdin)['dir'])")" >> "$GITHUB_OUTPUT"
+      - name: Tag-only commit with the files
+        if: inputs.kind == 'tag'
+        env: { TAG: "${{ inputs.tag }}" }
+        run: |
+          mkdir -p builds && cp -r dist/* builds/
+          git config user.name "demo-bot"; git config user.email "demo-bot@users.noreply.github.com"
+          git add builds && git commit -qm "Demo build $TAG (tag only)"
+          git tag "$TAG" && git push origin "refs/tags/$TAG"
+      - name: CI artifact
+        if: inputs.kind == 'ci'
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ inputs.tag }}
+          path: ${{ steps.make.outputs.dir }}
