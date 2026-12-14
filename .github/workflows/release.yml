@@ -1,0 +1,50 @@
+# Demo firmware release for the VSMS intake test.
+# Push a tag <COMPONENT>-<VERSION>[-hw<REV>][-<variant>] (see tools/make_demo.py).
+#   target github -> a GitHub release with the files, created from the branch the tag sits on (main or hw2)
+#   target jfrog  -> files deployed to JFrog <JFROG_URL>/artifactory/vsms-demo-generic/<component>/<version>/
+#                    (needs repo secrets JFROG_URL and JFROG_DEPLOY_TOKEN; skipped when they are not set)
+#   target gar -> nothing here (GAR: tools/gar_publish.sh in Cloud Shell)
+name: demo-release
+on:
+  push:
+    tags: ["*-*"]
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - name: Make the demo build
+        id: make
+        run: |
+          out=$(python3 tools/make_demo.py "$GITHUB_REF_NAME")
+          echo "$out"
+          echo "dir=$(echo "$out" | python3 -c 'import json,sys;print(json.load(sys.stdin)["dir"])')" >> "$GITHUB_OUTPUT"
+          echo "target=$(echo "$out" | python3 -c 'import json,sys;print(json.load(sys.stdin)["target"])')" >> "$GITHUB_OUTPUT"
+          echo "comp=$(echo "$out" | python3 -c 'import json,sys;print(json.load(sys.stdin)["component"])')" >> "$GITHUB_OUTPUT"
+          echo "ver=$(echo "$out" | python3 -c 'import json,sys;print(json.load(sys.stdin)["version"])')" >> "$GITHUB_OUTPUT"
+          branch=$(git branch -r --contains "$GITHUB_SHA" | sed 's#origin/##;s/ //g' | grep -v HEAD | head -1)
+          echo "branch=${branch:-main}" >> "$GITHUB_OUTPUT"
+      - name: GitHub release
+        if: steps.make.outputs.target == 'github'
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          gh release create "$GITHUB_REF_NAME" ${{ steps.make.outputs.dir }}/* \
+            --title "$GITHUB_REF_NAME" --target "${{ steps.make.outputs.branch }}" \
+            --notes "Demo build for the VSMS intake test (dummy firmware). Branch: ${{ steps.make.outputs.branch }}."
+      - name: JFrog deploy
+        if: steps.make.outputs.target == 'jfrog'
+        env:
+          JFROG_URL: ${{ secrets.JFROG_URL }}
+          JFROG_DEPLOY_TOKEN: ${{ secrets.JFROG_DEPLOY_TOKEN }}
+        run: |
+          if [ -z "$JFROG_URL" ] || [ -z "$JFROG_DEPLOY_TOKEN" ]; then echo "JFrog secrets not set: skipped"; exit 0; fi
+          comp=$(echo "${{ steps.make.outputs.comp }}" | tr 'A-Z' 'a-z')
+          for f in ${{ steps.make.outputs.dir }}/*; do
+            sha=$(sha256sum "$f" | cut -d' ' -f1)
+            curl -fsS -X PUT -H "Authorization: Bearer $JFROG_DEPLOY_TOKEN" -H "X-Checksum-Sha256: $sha" \
+              -T "$f" "$JFROG_URL/artifactory/vsms-demo-generic/$comp/${{ steps.make.outputs.ver }}/$(basename "$f");version=${{ steps.make.outputs.ver }};branch=${{ steps.make.outputs.branch }}"
+            echo " deployed $(basename "$f")"
+          done
