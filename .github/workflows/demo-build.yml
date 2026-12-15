@@ -1,13 +1,18 @@
 # Publish one demo build by hand: Actions > demo-build > Run workflow, give the tag and the branch.
-# The tag format is <COMPONENT>-<VERSION>[-hw<REV>][-<variant>] (see tools/make_demo.py), e.g. BMS01-1.0.0.0 on main,
-# BMS01-2.0.0.0-hw2.0 on hw2. GitHub targets get a release (and the tag) on that branch; JFrog targets are deployed
-# when the repo secrets JFROG_URL and JFROG_DEPLOY_TOKEN are set. GAR builds use tools/gar_publish.sh in Cloud Shell.
+# Tag format <COMPONENT>-<VERSION>[-hw<REV>][-<variant>] (see tools/make_demo.py and components.json), e.g.
+# ABSAPP-1.0.0.0 on main, BMSAPP-1.1.0.0-hw2.0 on hw2.
+# What happens depends on the component's "way" in components.json:
+#   git-pull : a GitHub release (and tag) on that branch; VSMS finds it with its watcher / Check now.
+#   git-push : the build is pushed into VSMS (POST <VSMS_URL>/hooks/push-in) with the component's push-in token,
+#              read from the repo secret PUSHIN_<COMPONENT> (Pradeep pastes the token VSMS shows once); repo
+#              secret VSMS_URL holds the VSMS address.
+#   gar-*    : GAR builds are published from Cloud Shell with tools/gar_publish.sh (the 700 MB REOS too).
 name: demo-build
 on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "Build tag, e.g. BMS01-1.0.0.0"
+        description: "Build tag, e.g. ABSAPP-1.0.0.0"
         required: true
       branch:
         description: "Branch the build comes from (main or hw2)"
@@ -26,27 +31,31 @@ jobs:
         env: { TAG: "${{ inputs.tag }}" }
         run: |
           out=$(python3 tools/make_demo.py "$TAG"); echo "$out"
-          for k in dir target component version; do
+          for k in dir way component version hw; do
             echo "$k=$(echo "$out" | python3 -c "import json,sys;print(json.load(sys.stdin)['$k'])")" >> "$GITHUB_OUTPUT"
           done
-      - name: GitHub release
-        if: steps.make.outputs.target == 'github'
+      - name: GitHub release (git-pull)
+        if: steps.make.outputs.way == 'git-pull'
         env: { GH_TOKEN: "${{ github.token }}", TAG: "${{ inputs.tag }}", BRANCH: "${{ inputs.branch }}" }
         run: |
           gh release create "$TAG" ${{ steps.make.outputs.dir }}/* --title "$TAG" --target "$BRANCH" \
-            --notes "Demo build for the VSMS intake test (dummy firmware). Branch: $BRANCH."
-      - name: JFrog deploy
-        if: steps.make.outputs.target == 'jfrog'
+            --notes "Demo build for the VSMS intake UAT (dummy files). Branch: $BRANCH."
+      - name: Push into VSMS (git-push)
+        if: steps.make.outputs.way == 'git-push'
         env:
-          JFROG_URL: ${{ secrets.JFROG_URL }}
-          JFROG_DEPLOY_TOKEN: ${{ secrets.JFROG_DEPLOY_TOKEN }}
+          VSMS_URL: ${{ secrets.VSMS_URL }}
+          TOKEN: ${{ secrets[format('PUSHIN_{0}', steps.make.outputs.component)] }}
+          VERSION: ${{ steps.make.outputs.version }}
+          HW: ${{ steps.make.outputs.hw }}
           BRANCH: ${{ inputs.branch }}
         run: |
-          if [ -z "$JFROG_URL" ] || [ -z "$JFROG_DEPLOY_TOKEN" ]; then echo "JFrog secrets not set: skipped"; exit 1; fi
-          comp=$(echo "${{ steps.make.outputs.component }}" | tr 'A-Z' 'a-z'); ver="${{ steps.make.outputs.version }}"
-          for f in ${{ steps.make.outputs.dir }}/*; do
-            sha=$(sha256sum "$f" | cut -d' ' -f1)
-            curl -fsS -X PUT -H "Authorization: Bearer $JFROG_DEPLOY_TOKEN" -H "X-Checksum-Sha256: $sha" \
-              -T "$f" "$JFROG_URL/artifactory/vsms-demo-generic/$comp/$ver/$(basename "$f");version=$ver;branch=$BRANCH"
-            echo " deployed $(basename "$f")"
-          done
+          if [ -z "$VSMS_URL" ] || [ -z "$TOKEN" ]; then echo "VSMS_URL or PUSHIN_${{ steps.make.outputs.component }} not set"; exit 1; fi
+          args=()
+          for f in ${{ steps.make.outputs.dir }}/*; do args+=(-F "files=@$f"); done
+          curl -fsS -X POST -H "Authorization: Bearer $TOKEN" \
+            --form-string "version=$VERSION" --form-string "hwRevision=$HW" --form-string "branch=$BRANCH" \
+            "${args[@]}" "$VSMS_URL/hooks/push-in"
+          echo; echo "pushed ${{ inputs.tag }} into VSMS"
+      - name: Not a GitHub way
+        if: startsWith(steps.make.outputs.way, 'gar')
+        run: echo "This component comes in through GAR; publish it from Cloud Shell with tools/gar_publish.sh"; exit 1
