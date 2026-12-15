@@ -1,27 +1,21 @@
 {
-  "_note": "Demo components for the VSMS end-to-end intake test. Dummy firmware only. Ids match the C6 / Flying Flea dev data.",
-  "BMS01": {
-    "name": "BMS Application SW",
-    "ecu_model": "BMS01",
-    "payload": "bin",
-    "target": "github"
-  },
-  "BL02": {
-    "name": "BMS Bootloader",
-    "ecu_model": "BMS01",
-    "payload": "hex",
-    "target": "jfrog"
-  },
-  "BU": {
-    "name": "ABS Application SW",
-    "ecu_model": "ABS01",
-    "payload": "bin",
-    "target": "gar"
-  },
-  "BL05": {
-    "name": "VCU BCM bootloader",
-    "ecu_model": "VCU01",
-    "payload": "hex",
-    "target": "github"
-  }
+  "_note": "Demo SW components for the VSMS from-scratch UAT (14 Dec 2026). Dummy files only, nothing runs on a vehicle. 'way' = how the build reaches VSMS: git-pull (watcher on GitHub releases), git-push (GitHub Actions pushes into VSMS with a push-in token), gar-pull (watcher on GAR generic), gar-push (GAR notification via Pub/Sub to the VSMS webhook). JFrog later.",
+  "ABSBL":     {"name": "ABS Bootloader",        "ecu": "ABS",  "model": "ABS01",  "files": [["hex", 16384]],                 "way": "git-pull"},
+  "ABSAPP":    {"name": "ABS Application",       "ecu": "ABS",  "model": "ABS01",  "files": [["bin", 262144]],                "way": "git-pull"},
+  "BMSBL":     {"name": "BMS Bootloader",        "ecu": "BMS",  "model": "BMS01",  "files": [["hex", 16384]],                 "way": "git-pull"},
+  "BMSAPP":    {"name": "BMS Application",       "ecu": "BMS",  "model": "BMS01",  "files": [["bin", 262144]],                "way": "git-pull"},
+  "EHBLBL":    {"name": "EHBL Bootloader",       "ecu": "EHBL", "model": "EHBL01", "files": [["hex", 16384]],                 "way": "git-push"},
+  "EHBLAPP":   {"name": "EHBL Application",      "ecu": "EHBL", "model": "EHBL01", "files": [["bin", 262144]],                "way": "git-push"},
+  "MCUBL":     {"name": "MCU Bootloader",        "ecu": "MCU",  "model": "MCU01",  "files": [["hex", 16384]],                 "way": "git-push"},
+  "MCUAPP":    {"name": "MCU Application",       "ecu": "MCU",  "model": "MCU01",  "files": [["bin", 524288]],                "way": "git-push"},
+  "HUBL":      {"name": "HU Bootloader",         "ecu": "HU",   "model": "HU01",   "files": [["hex", 16384]],                 "way": "gar-pull"},
+  "HUAPP":     {"name": "HU Application",        "ecu": "HU",   "model": "HU01",   "files": [["bin", 2097152]],               "way": "gar-pull"},
+  "OBCBL":     {"name": "OBC Bootloader",        "ecu": "OBC",  "model": "OBC01",  "files": [["hex", 16384]],                 "way": "gar-push"},
+  "OBCAPP":    {"name": "OBC Application",       "ecu": "OBC",  "model": "OBC01",  "files": [["bin", 262144]],                "way": "gar-push"},
+  "VCUBCMBL":  {"name": "VCU BCM Bootloader",    "ecu": "VCU",  "model": "VCU01",  "files": [["hex", 16384]],                 "way": "gar-push"},
+  "VCUBCMAPP": {"name": "VCU BCM Application",   "ecu": "VCU",  "model": "VCU01",  "files": [["bin", 524288]],                "way": "gar-push"},
+  "VCUBLE":    {"name": "VCU BLE",               "ecu": "VCU",  "model": "VCU01",  "files": [["bin", 262144]],                "way": "gar-push"},
+  "SOMREOS":   {"name": "SOM REOS",              "ecu": "VCU",  "model": "VCU01",  "files": [["img", 734003200]],             "way": "gar-pull"},
+  "SOMSDK":    {"name": "SOM b2c SDK",           "ecu": "VCU",  "model": "VCU01",  "files": [["zip", 8388608]],               "way": "gar-pull"},
+  "SOMAPK":    {"name": "SOM APKs",              "ecu": "VCU",  "model": "VCU01",  "files": [["apk:Weather", 4194304], ["apk:Others", 6291456]], "way": "gar-pull"}
 }
