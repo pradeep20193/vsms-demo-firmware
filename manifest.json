@@ -1,0 +1,23 @@
+{
+  "component": "BMSBL",
+  "ecu": "BMS",
+  "slot": "BL",
+  "version": "10.4.0",
+  "hwRevision": "1.0",
+  "vehicleSoftware": "RE-CFG1-L1A-VSW-1.0.3",
+  "model": "C6",
+  "files": [
+    {
+      "name": "Vector_BL_Updater_Maxwell_BMS_V10.4.0.hex",
+      "sha256": "0b4b1960dabdb02f7531553039fe0f0d45420ecb618e698bf7c76ec875aaec10",
+      "size": 262428
+    },
+    {
+      "name": "Vector_BL_Updater_Maxwell_BMS_V10.4.0.crc",
+      "sha256": "f0b30640acda102d83a37a868e98c89592fbe6ffd50e36d66008bb3f524a6a85",
+      "size": 23
+    }
+  ],
+  "demo": true,
+  "variant": "good"
+}
