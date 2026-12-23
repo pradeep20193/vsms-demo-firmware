@@ -12,6 +12,7 @@ body:
     attributes:
       label: SW component
       options:
+        - Pick a SW component
         - ABSAPP - ABS Application
         - ABSBL - ABS Bootloader
         - BMSAPP - BMS Application
