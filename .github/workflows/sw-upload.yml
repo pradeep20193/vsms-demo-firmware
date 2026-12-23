@@ -1,0 +1,51 @@
+# "Upload ECU software" form -> GitHub release -> VSMS (watcher, Check now or webhook).
+# Only people with access to this repository can make a release: the repository is public, anyone can open an issue.
+name: sw-upload
+on:
+  issues:
+    types: [opened, edited]
+permissions:
+  contents: write
+  issues: write
+concurrency:
+  group: sw-upload
+jobs:
+  release:
+    if: >-
+      github.event.issue.state == 'open' &&
+      startsWith(github.event.issue.title, '[SW upload]') &&
+      contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.issue.author_association)
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      ISSUE: ${{ github.event.issue.number }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Read the form, check the files, make the release, answer on the form
+        run: |
+          python3 tools/upload_form.py "$GITHUB_EVENT_PATH" build > result.json
+          python3 - <<'PY'
+          import json, os, subprocess
+          r, issue = json.load(open("result.json")), os.environ["ISSUE"]
+          gh = lambda *a: subprocess.run(["gh", *a], capture_output=True, text=True)
+          if r["ok"] and gh("release", "view", r["tag"]).returncode == 0:
+              r["ok"] = False
+              r["errors"] = [f"Version already uploaded: `{r['tag']}` exists. A changed file needs a new version number."]
+          if r["ok"]:
+              files = [os.path.join("build", n) for n in sorted(os.listdir("build"))]
+              made = gh("release", "create", r["tag"], *files, "--title", r["tag"], "--notes", f"From upload form #{issue}. Dummy files only.")
+              if made.returncode:
+                  r["ok"], r["errors"] = False, ["GitHub could not make the release. Ask the SW owner to check the run log."]
+                  print(made.stderr)
+          if r["ok"]:
+              text = f"**Uploaded.** Release `{r['tag']}` is ready for VSMS.\n\n{made.stdout.strip()}\n\n| File | SHA-256 |\n|---|---|\n"
+              text += "\n".join(f"| {f['name']} | `{f['sha256']}` |" for f in r["files"])
+          else:
+              text = "**Not uploaded yet.** Please fix this, then edit the form text above (three dots > Edit):\n\n" + "\n".join("- " + e for e in r["errors"])
+          if r["notes"]:
+              text += "\n\n" + "\n".join("- " + n for n in r["notes"])
+          open("answer.md", "w").write(text)
+          print(gh("issue", "comment", issue, "--body-file", "answer.md").stderr)
+          if r["ok"]:
+              gh("issue", "close", issue)
+          PY
