@@ -6,7 +6,9 @@ Writes the files, one .sha256 per file and manifest.json into <outdir>, and prin
 {"ok": bool, "tag": ..., "errors": [...], "notes": [...], "files": [...]}
 The form text is untrusted: it is only ever read here, never passed to a shell.
 """
-import hashlib, io, json, os, re, sys, urllib.request, zipfile
+import datetime, hashlib, io, json, os, re, sys, urllib.request, zipfile
+
+ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 
 LABELS = {"SW component": "component", "Version": "version", "HW revision": "hw", "SW branch": "branch",
           "Software files": "files", "SHA-256 from the supplier": "sha", "Flash start address": "address",
@@ -50,13 +52,24 @@ def link_name(text, url):
     return m[1] if m else url.rsplit("/", 1)[-1]
 
 
-def build(body, outdir, get=fetch):
+def ecu_of(comp):
+    ecus = json.load(open(os.path.join(ROOT, "ecus.json")))
+    return next((e for k, e in ecus.items() if not k.startswith("_") and comp in e["components"]), None)
+
+
+def build(body, outdir, people, get=fetch, issue=None):
+    """people: everyone behind this request (who opened the form, who sent or edited it). All must be owners."""
     err, notes, made = [], [], {}
     f = fields(body)
     comp = f.get("component", "").split(" - ")[0].strip()
-    comps = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "components.json")))
-    if comp not in comps or comp.startswith("_"):
-        err.append("Pick a SW component from the list.")
+    comps = json.load(open(os.path.join(ROOT, "components.json")))
+    ecu = ecu_of(comp)
+    if comp not in comps or not ecu:
+        return {"ok": False, "tag": None, "errors": ["Pick a SW component from the list."], "notes": [], "files": []}
+    owners = {o.lower() for o in ecu["owners"]}
+    if not people or not all(p.lower() in owners for p in people):  # before any file is opened
+        return {"ok": False, "refused": True, "tag": None, "notes": [], "files": [],
+                "errors": [f"Only the {ecu['name']} owner can upload {comp}. You can still view and download the files."]}
     version, hw = f.get("version", ""), f.get("hw", "")
     branch = f.get("branch", "") or "main"
     if not re.fullmatch(r"[A-Za-z0-9](?:[A-Za-z0-9._]{0,28}[A-Za-z0-9])?", version) or ".." in version:
@@ -138,7 +151,8 @@ def build(body, outdir, get=fetch):
     man = {"component": comp, "name": comps[comp]["name"], "ecu": comps[comp]["ecu"], "ecuModel": comps[comp]["model"],
            "version": version, "hwRevision": hw, "swBranch": branch, "flashStartAddress": address or None,
            "supplierSha256": sha or None, "changes": f.get("changes", "")[:4000], "worksWith": f.get("works", "")[:2000] or None,
-           "files": listed, "demo": True}
+           "uploadedBy": people[0], "uploadedAt": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+           "form": issue, "files": listed, "demo": True}
     man = {k: v for k, v in man.items() if v is not None}
     open(os.path.join(outdir, "manifest.json"), "w").write(json.dumps(man, indent=2) + "\n")
     return {"ok": True, "tag": tag, "errors": [], "notes": notes, "files": [{"name": x["name"], "sha256": x["sha256"]} for x in listed]}
@@ -146,4 +160,5 @@ def build(body, outdir, get=fetch):
 
 if __name__ == "__main__":
     event = json.load(open(sys.argv[1]))
-    print(json.dumps(build(event["issue"].get("body"), sys.argv[2])))
+    i = event["issue"]
+    print(json.dumps(build(i.get("body"), sys.argv[2], [i["user"]["login"], event["sender"]["login"]], issue=i["number"])))
