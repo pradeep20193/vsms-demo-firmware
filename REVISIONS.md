@@ -1,6 +1,6 @@
 # All uploaded revisions
 
-3 revisions, 3 SW components, 3 ECUs. Written by the upload form: do not edit. Dummy files only.
+4 revisions, 3 SW components, 3 ECUs. Written by the upload form: do not edit. Dummy files only.
 
 Upload: [ABS](https://github.com/pradeep20193/vsms-demo-firmware/issues/new?template=sw-upload.yml) · [BCM](https://github.com/pradeep20193/vsms-demo-firmware/issues/new?template=sw-upload-bcm.yml)
 
@@ -10,6 +10,7 @@ Upload: [ABS](https://github.com/pradeep20193/vsms-demo-firmware/issues/new?temp
 
 | Version | HW | SW branch | Uploaded | By | Files | What changed |
 |---|---|---|---|---|---|---|
+| [1.1.0](https://github.com/pradeep20193/vsms-demo-firmware/releases/tag/ABSAPP-1.1.0) | 1.0 | main | 2026-12-23 | pradeep20193 | [ABS_Application_1.1.0.hex](https://github.com/pradeep20193/vsms-demo-firmware/releases/download/ABSAPP-1.1.0/ABS_Application_1.1.0.hex) | Second dummy ABS Application build, as a .hex. |
 | [1.0.0](https://github.com/pradeep20193/vsms-demo-firmware/releases/tag/ABSAPP-1.0.0) | 1.0 | main | 2026-12-23 | - | [ABS_Application_1.0.0.bin](https://github.com/pradeep20193/vsms-demo-firmware/releases/download/ABSAPP-1.0.0/ABS_Application_1.0.0.bin)<br>[ABS_Application_1.0.0_release_notes.txt](https://github.com/pradeep20193/vsms-demo-firmware/releases/download/ABSAPP-1.0.0/ABS_Application_1.0.0_release_notes.txt) | First dummy ABS Application build, sent through the upload form. |
 
 ## BMS
