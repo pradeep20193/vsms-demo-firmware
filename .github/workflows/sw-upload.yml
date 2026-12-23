@@ -1,9 +1,11 @@
-# "Upload ECU software" form -> GitHub release -> VSMS (watcher, Check now or webhook).
-# Only people with access to this repository can make a release: the repository is public, anyone can open an issue.
+# Upload form -> release -> VSMS, and REVISIONS.md with every revision of every ECU.
+# Who may upload for which ECU: ecus.json. Anyone else gets an answer, and no file of theirs is opened.
+# Run by hand (Actions > sw-upload > Run workflow) to write REVISIONS.md again.
 name: sw-upload
 on:
   issues:
     types: [opened, edited]
+  workflow_dispatch:
 permissions:
   contents: write
   issues: write
@@ -12,21 +14,23 @@ concurrency:
 jobs:
   release:
     if: >-
-      github.event.issue.state == 'open' &&
-      startsWith(github.event.issue.title, '[SW upload]') &&
-      contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.issue.author_association)
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.issue.state == 'open' && startsWith(github.event.issue.title, '[SW upload]'))
     runs-on: ubuntu-latest
     env:
       GH_TOKEN: ${{ github.token }}
       ISSUE: ${{ github.event.issue.number }}
     steps:
       - uses: actions/checkout@v4
-      - name: Read the form, check the files, make the release, answer on the form
+        with: { ref: main }
+      - name: Read the form, check the sender and the files, make the release, answer on the form
+        if: github.event_name == 'issues'
         run: |
           python3 tools/upload_form.py "$GITHUB_EVENT_PATH" build > result.json
           python3 - <<'PY'
           import json, os, subprocess
           r, issue = json.load(open("result.json")), os.environ["ISSUE"]
+          repo = os.environ["GITHUB_REPOSITORY"]
           gh = lambda *a: subprocess.run(["gh", *a], capture_output=True, text=True)
           if r["ok"] and gh("release", "view", r["tag"]).returncode == 0:
               r["ok"] = False
@@ -40,12 +44,22 @@ jobs:
           if r["ok"]:
               text = f"**Uploaded.** Release `{r['tag']}` is ready for VSMS.\n\n{made.stdout.strip()}\n\n| File | SHA-256 |\n|---|---|\n"
               text += "\n".join(f"| {f['name']} | `{f['sha256']}` |" for f in r["files"])
+              text += f"\n\n[All uploaded revisions](https://github.com/{repo}/blob/main/REVISIONS.md)"
+          elif r.get("refused"):
+              text = "**Not uploaded.** " + r["errors"][0] + f"\n\n[All uploaded revisions](https://github.com/{repo}/blob/main/REVISIONS.md)"
           else:
               text = "**Not uploaded yet.** Please fix this, then edit the form text above (three dots > Edit):\n\n" + "\n".join("- " + e for e in r["errors"])
           if r["notes"]:
               text += "\n\n" + "\n".join("- " + n for n in r["notes"])
           open("answer.md", "w").write(text)
           print(gh("issue", "comment", issue, "--body-file", "answer.md").stderr)
-          if r["ok"]:
-              gh("issue", "close", issue)
+          if r["ok"] or r.get("refused"):
+              gh("issue", "close", issue, *(["--reason", "not planned"] if r.get("refused") else []))
           PY
+      - name: Write REVISIONS.md
+        run: |
+          python3 tools/revisions.py
+          git add REVISIONS.md
+          git diff --cached --quiet && exit 0
+          git config user.name "sw-upload" && git config user.email "sw-upload@users.noreply.github.com"
+          git commit -qm "All uploaded revisions" && git pull -q --rebase && git push -q
