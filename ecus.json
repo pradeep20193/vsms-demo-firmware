@@ -1,0 +1,5 @@
+{
+  "_note": "Who may upload for which ECU. Owners are GitHub user names. Only a repository admin should change this file.",
+  "ABS": {"name": "ABS", "components": ["ABSAPP", "ABSBL"], "owners": ["pradeep20193"], "form": "sw-upload.yml"},
+  "BCM": {"name": "BCM", "components": ["VCUBCMAPP", "VCUBCMBL"], "owners": [], "form": "sw-upload-bcm.yml"}
+}
