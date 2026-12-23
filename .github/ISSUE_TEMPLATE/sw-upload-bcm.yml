@@ -1,0 +1,80 @@
+name: Upload BCM software
+description: For the BCM owner only. DEMO - dummy files only, this repository is public.
+title: "[SW upload] BCM "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Fill in the details, add the files and submit. A release is made for you and VSMS picks it up.
+        **Demo only: this repository is public, so never upload real software here.**
+  - type: dropdown
+    id: component
+    attributes:
+      label: SW component
+      options:
+        - Pick a SW component
+        - VCUBCMAPP - VCU BCM Application
+        - VCUBCMBL - VCU BCM Bootloader
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: Exactly as the supplier writes it.
+      placeholder: 4.5.16
+    validations:
+      required: true
+  - type: input
+    id: hw
+    attributes:
+      label: HW revision
+      description: The HW revision this software was built for.
+      placeholder: "1.0"
+    validations:
+      required: true
+  - type: input
+    id: branch
+    attributes:
+      label: SW branch
+      description: Leave as main unless the SW owner gave you another name.
+      value: main
+    validations:
+      required: true
+  - type: upload
+    id: files
+    attributes:
+      label: Software files
+      description: One .zip with the .bin or .hex files (and .crc if you have one). 25 MB at most.
+    validations:
+      required: true
+      accept: ".zip"
+  - type: input
+    id: sha
+    attributes:
+      label: SHA-256 from the supplier
+      description: Optional. The supplier's checksum of the .bin or .hex. It proves the file did not change on the way.
+  - type: input
+    id: address
+    attributes:
+      label: Flash start address
+      description: Needed for .bin files, because a .bin does not carry its address.
+      placeholder: "0x08010000"
+  - type: upload
+    id: notes
+    attributes:
+      label: Release notes
+      description: Optional. PDF, Word or text, 25 MB at most.
+    validations:
+      accept: ".pdf,.docx,.txt"
+  - type: textarea
+    id: changes
+    attributes:
+      label: What changed
+    validations:
+      required: true
+  - type: textarea
+    id: works
+    attributes:
+      label: Works with and flash order
+      description: Optional, for example "after BMSBL 10.4.0".

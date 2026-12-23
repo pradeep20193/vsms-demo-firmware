@@ -1,6 +1,6 @@
-name: Upload ECU software
-description: Send a software version to VSMS. DEMO - dummy files only, this repository is public.
-title: "[SW upload] "
+name: Upload ABS software
+description: For the ABS owner only. DEMO - dummy files only, this repository is public.
+title: "[SW upload] ABS "
 body:
   - type: markdown
     attributes:
@@ -15,19 +15,6 @@ body:
         - Pick a SW component
         - ABSAPP - ABS Application
         - ABSBL - ABS Bootloader
-        - BMSAPP - BMS Application
-        - BMSBL - BMS Bootloader
-        - EHBLAPP - EHBL Application
-        - EHBLBL - EHBL Bootloader
-        - MCUAPP - MCU Application
-        - MCUBL - MCU Bootloader
-        - HUAPP - HU Application
-        - HUBL - HU Bootloader
-        - OBCAPP - OBC Application
-        - OBCBL - OBC Bootloader
-        - VCUBCMAPP - VCU BCM Application
-        - VCUBCMBL - VCU BCM Bootloader
-        - VCUBLE - VCU BLE
     validations:
       required: true
   - type: input
