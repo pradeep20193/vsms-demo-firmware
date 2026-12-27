@@ -17,12 +17,13 @@ def part(pkg, name, ext, size, version, bad=False):
     man = {"component": pkg, "name": name, "version": version, "hwRevision": "1.0", "files": [{"name": fn, "sha256": h, "size": size}], "demo": True}
     return pkg, version, {fn: data, fn + ".sha256": f"{h}  {fn}\n".encode(), "manifest.json": (json.dumps(man, indent=2) + "\n").encode()}, sha(data)
 
-def som(version, reos, sdk, app, with_list=True):
+def som(version, env, reos, sdk, app, with_list=True):
+    """env: uat / prod (the SDK inside has other certificates), prod2 = the supplier corrected the Production file"""
     parts = [("REOS", reos, None), ("B2C SDK", sdk, SHA.get(("vcu-b2c-sdk", sdk))), ("Android app", app, SHA.get(("vcu-android-app", app)))]
-    data = body(f"vcu-som|{version}|{reos}|{sdk}|{app}", 3 << 20); fn = f"vcu-som_{version}.img"
-    man = {"component": "vcu-som", "name": "SOM", "version": version, "hwRevision": "1.0", "files": [{"name": fn, "sha256": sha(data), "size": len(data)}], "demo": True}
+    data = body(f"vcu-som|{version}|{env}|{reos}|{sdk}|{app}", 3 << 20); fn = f"vcu-som_{version}_{env}.img"
+    man = {"component": "vcu-som", "name": "SOM", "version": version, "environment": "PRODUCTION" if env.startswith("prod") else "UAT", "hwRevision": "1.0", "files": [{"name": fn, "sha256": sha(data), "size": len(data)}], "demo": True}
     if with_list: man["parts"] = [{k: v for k, v in (("name", n), ("version", v), ("sha256", h)) if v} for n, v, h in parts]
-    return "vcu-som", version, {fn: data, fn + ".sha256": f"{sha(data)}  {fn}\n".encode(), "manifest.json": (json.dumps(man, indent=2) + "\n").encode()}, sha(data)
+    return "vcu-som", f"{version}-{env}", {fn: data, fn + ".sha256": f"{sha(data)}  {fn}\n".encode(), "manifest.json": (json.dumps(man, indent=2) + "\n").encode()}, sha(data)
 
 SHA, builds = {}, []
 def add(b): SHA[(b[0], b[1])] = b[3]; builds.append(b)
@@ -30,10 +31,13 @@ add(part("vcu-b2c-sdk", "B2C SDK", "zip", 1 << 20, "2.0.0"))
 add(part("vcu-android-app", "Android app", "apk", 1 << 20, "3.0.0"))
 add(part("vcu-android-app", "Android app", "apk", 1 << 20, "3.1.0"))
 add(part("vcu-android-app", "Android app", "apk", 1 << 20, "3.2.0", bad=True))      # fault: wrong checksum
-add(som("1.0.0", "14.0.0", "2.0.0", "3.0.0"))
-add(som("1.0.1", "14.0.0", "2.9.9", "3.0.0"))                                       # fault: an SDK that VSMS never sent
-add(som("1.0.2", "14.0.0", "2.0.0", "3.0.0", with_list=False))                      # fault: no parts list
-add(som("1.1.0", "14.0.0", "2.0.0", "3.1.0"))
+add(som("1.0.0", "uat", "14.0.0", "2.0.0", "3.0.0"))
+add(som("1.0.1", "uat", "14.0.0", "2.9.9", "3.0.0"))                   # fault: an SDK that VSMS never sent
+add(som("1.0.2", "uat", "14.0.0", "2.0.0", "3.0.0", with_list=False))  # fault: no parts list
+add(som("1.0.0", "prod", "14.0.0", "2.0.0", "3.0.0"))
+add(som("1.1.0", "uat", "14.0.0", "2.0.0", "3.1.0"))
+add(som("1.1.0", "prod", "14.0.0", "2.0.0", "3.0.0"))                  # fault: Production file with the old app
+add(som("1.1.0", "prod2", "14.0.0", "2.0.0", "3.1.0"))
 bad = 0
 for pkg, version, files, _ in builds:
     d = os.path.join("dist", pkg, version); os.makedirs(d, exist_ok=True)
