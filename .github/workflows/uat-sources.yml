@@ -1,0 +1,32 @@
+# Dummy releases for the VSMS UAT. Actions > uat-sources > Run workflow, pick a set.
+#   first    version 1.0.0 of every software of MCU, OBC, BCM and BLE
+#   next     version 1.1.0 (MCU application from another region, EU)
+#   bad      a wrong checksum and a version that skips
+#   bundles  finished bundles BLE_BCM and MCU_OBC 2.0.0
+# A release that is there already is left alone. The GAR part of a set: tools/uat_gar.sh in Cloud Shell.
+name: uat-sources
+on:
+  workflow_dispatch:
+    inputs:
+      set:
+        description: "Which set"
+        type: choice
+        required: true
+        default: next
+        options: [first, next, bad, bundles]
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Publish the releases
+        env: { GH_TOKEN: "${{ github.token }}", SET: "${{ inputs.set }}" }
+        run: |
+          python3 tools/uat_sources.py "$SET" out
+          for d in out/git/*/; do
+            tag=$(basename "$d" | sed 's/__/\//g')
+            if gh release view "$tag" >/dev/null 2>&1; then echo "there already: $tag"; continue; fi
+            gh release create "$tag" "$d"* --title "$tag" --target main --latest=false --notes "Dummy files for the VSMS UAT, not firmware."
+          done
